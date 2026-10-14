@@ -122,11 +122,29 @@ if(cache_btree_ENABLE_SANITIZERS)
   target_link_options(cache_btree_build_options INTERFACE -fsanitize=address,undefined)
 endif()
 
+# SIMD backend preference. This selects a documented default
+# for cache_btree_cache; it never adds -march flags. The SIMD implementation exposes
+# cache_btree::Backend and performs CPU/OS feature detection at runtime, so runtime
+# selection remains authoritative. The chosen token is exported as the PUBLIC
+# compile definition cache_btree_SIMD_DEFAULT=<TOKEN>, where <TOKEN> is one of AUTO,
+# SCALAR, SSE2 or AVX2. The definition is advisory, for documentation and
+# diagnostics only: the current SIMD header defines no compile-time backend
+# switch, and an unavailable forced backend still fails at runtime.
+set(cache_btree_SIMD "AUTO" CACHE STRING
+    "Default SIMD backend preference: AUTO, SCALAR, SSE2 or AVX2")
+set_property(CACHE cache_btree_SIMD PROPERTY STRINGS AUTO SCALAR SSE2 AVX2)
+if(NOT cache_btree_SIMD MATCHES "^(AUTO|SCALAR|SSE2|AVX2)$")
+  message(FATAL_ERROR
+    "Invalid cache_btree_SIMD value '${cache_btree_SIMD}'. Valid values are: AUTO, SCALAR, SSE2, AVX2.")
+endif()
+message(STATUS "cache_btree SIMD preference: ${cache_btree_SIMD} (runtime backend selection remains authoritative)")
+
 set(_cache_btree_tree_source "${CMAKE_CURRENT_SOURCE_DIR}/src/cache_tree.cpp")
 set(_cache_btree_simd_source "${CMAKE_CURRENT_SOURCE_DIR}/src/simd_search.cpp")
 if(EXISTS "${_cache_btree_tree_source}" AND EXISTS "${_cache_btree_simd_source}")
   add_library(cache_btree_cache "${_cache_btree_tree_source}" "${_cache_btree_simd_source}")
   target_link_libraries(cache_btree_cache PUBLIC cache_btree_build_options)
+  target_compile_definitions(cache_btree_cache PUBLIC "cache_btree_SIMD_DEFAULT=${cache_btree_SIMD}")
   target_include_directories(cache_btree_cache PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}/include"
     "${CMAKE_CURRENT_BINARY_DIR}/generated")
