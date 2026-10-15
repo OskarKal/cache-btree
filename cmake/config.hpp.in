@@ -1,0 +1,4 @@
+#pragma once
+
+// Target-specific node layout. Reconfigure and rebuild for a different value.
+#define cache_btree_CACHE_LINE_SIZE @_cache_btree_line_size@
