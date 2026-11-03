@@ -117,50 +117,68 @@ if(cache_btree_ENABLE_SANITIZERS)
   if(NOT CMAKE_CXX_COMPILER_ID MATCHES "^(GNU|Clang|AppleClang)$")
     message(FATAL_ERROR "cache_btree_ENABLE_SANITIZERS requires a GCC- or Clang-compatible compiler.")
   endif()
+  # -fno-sanitize-recover=all makes UBSan terminate instead of printing a
+  # diagnostic and continuing, so a sanitizer finding fails ctest.
   target_compile_options(cache_btree_build_options INTERFACE
-                         -fsanitize=address,undefined -fno-omit-frame-pointer)
+                         -fsanitize=address,undefined -fno-sanitize-recover=all
+                         -fno-omit-frame-pointer)
   target_link_options(cache_btree_build_options INTERFACE -fsanitize=address,undefined)
 endif()
 
-# SIMD backend preference. This selects a documented default
-# for cache_btree_cache; it never adds -march flags. The SIMD implementation exposes
-# cache_btree::Backend and performs CPU/OS feature detection at runtime, so runtime
-# selection remains authoritative. The chosen token is exported as the PUBLIC
-# compile definition cache_btree_SIMD_DEFAULT=<TOKEN>, where <TOKEN> is one of AUTO,
-# SCALAR, SSE2 or AVX2. The definition is advisory, for documentation and
-# diagnostics only: the current SIMD header defines no compile-time backend
-# switch, and an unavailable forced backend still fails at runtime.
+# SIMD compile-time ceiling. This never adds -march flags. cache_btree_SIMD=SCALAR
+# compiles the library without SSE2/AVX2 code, cache_btree_SIMD=SSE2 compiles SSE2 but
+# disables AVX2, and AUTO/AVX2 keep both. Runtime CPU/OS detection still decides
+# which compiled backend Auto selects. cache_btree_SIMD_DEFAULT=<TOKEN> is also exported
+# publicly for diagnostics.
 set(cache_btree_SIMD "AUTO" CACHE STRING
-    "Default SIMD backend preference: AUTO, SCALAR, SSE2 or AVX2")
+    "SIMD compile-time ceiling and default preference: AUTO, SCALAR, SSE2 or AVX2")
 set_property(CACHE cache_btree_SIMD PROPERTY STRINGS AUTO SCALAR SSE2 AVX2)
 if(NOT cache_btree_SIMD MATCHES "^(AUTO|SCALAR|SSE2|AVX2)$")
   message(FATAL_ERROR
     "Invalid cache_btree_SIMD value '${cache_btree_SIMD}'. Valid values are: AUTO, SCALAR, SSE2, AVX2.")
 endif()
-message(STATUS "cache_btree SIMD preference: ${cache_btree_SIMD} (runtime backend selection remains authoritative)")
+set(_cache_btree_simd_definitions)
+if(cache_btree_SIMD STREQUAL "SCALAR")
+  list(APPEND _cache_btree_simd_definitions cache_btree_SIMD_SCALAR_ONLY)
+elseif(cache_btree_SIMD STREQUAL "SSE2")
+  list(APPEND _cache_btree_simd_definitions cache_btree_SIMD_DISABLE_AVX2)
+endif()
+message(STATUS "cache_btree SIMD ceiling: ${cache_btree_SIMD} (runtime backend selection remains authoritative)")
 
 set(_cache_btree_tree_source "${CMAKE_CURRENT_SOURCE_DIR}/src/cache_tree.cpp")
 set(_cache_btree_simd_source "${CMAKE_CURRENT_SOURCE_DIR}/src/simd_search.cpp")
 if(EXISTS "${_cache_btree_tree_source}" AND EXISTS "${_cache_btree_simd_source}")
   add_library(cache_btree_cache "${_cache_btree_tree_source}" "${_cache_btree_simd_source}")
   target_link_libraries(cache_btree_cache PUBLIC cache_btree_build_options)
-  target_compile_definitions(cache_btree_cache PUBLIC "cache_btree_SIMD_DEFAULT=${cache_btree_SIMD}")
+  target_compile_definitions(cache_btree_cache PUBLIC "cache_btree_SIMD_DEFAULT=${cache_btree_SIMD}"
+                             PRIVATE ${_cache_btree_simd_definitions})
   target_include_directories(cache_btree_cache PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}/include"
     "${CMAKE_CURRENT_BINARY_DIR}/generated")
   set_target_properties(cache_btree_cache PROPERTIES CXX_EXTENSIONS OFF)
+elseif(BUILD_TESTING)
+  message(FATAL_ERROR
+    "BUILD_TESTING is enabled but the library sources are missing: "
+    "${_cache_btree_tree_source} and/or ${_cache_btree_simd_source}.")
 else()
   message(STATUS "Skipping cache_btree_cache: src/cache_tree.cpp and/or src/simd_search.cpp not yet available")
 endif()
 
 if(BUILD_TESTING)
-  if(TARGET cache_btree_cache AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_cache_tree.cpp")
-    add_executable(cache_btree_tests tests/test_cache_tree.cpp)
-    target_link_libraries(cache_btree_tests PRIVATE cache_btree_cache)
-    set_target_properties(cache_btree_tests PROPERTIES CXX_EXTENSIONS OFF)
-    add_test(NAME cache_btree_tests COMMAND cache_btree_tests)
-  else()
-    message(STATUS "Skipping cache_btree_tests: library and/or tests/test_cache_tree.cpp not yet available")
+  if(NOT TARGET cache_btree_cache)
+    message(FATAL_ERROR "BUILD_TESTING is enabled but the cache_btree_cache library is unavailable.")
+  endif()
+  if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_cache_tree.cpp")
+    message(FATAL_ERROR
+      "BUILD_TESTING is enabled but tests/test_cache_tree.cpp is missing.")
+  endif()
+  add_executable(cache_btree_tests tests/test_cache_tree.cpp)
+  target_link_libraries(cache_btree_tests PRIVATE cache_btree_cache)
+  set_target_properties(cache_btree_tests PROPERTIES CXX_EXTENSIONS OFF)
+  add_test(NAME cache_btree_tests COMMAND cache_btree_tests)
+  if(cache_btree_ENABLE_SANITIZERS)
+    set_tests_properties(cache_btree_tests PROPERTIES
+      ENVIRONMENT "UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1;ASAN_OPTIONS=detect_leaks=1")
   endif()
 endif()
 
