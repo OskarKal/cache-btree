@@ -65,7 +65,7 @@ ordinalB++tree.h       experimental reference
 
 `include/cache_btree/config.hpp` is generated into the build tree at
 `generated/cache_btree/config.hpp` during CMake configuration and defines
-`cache_btree_CACHE_LINE_SIZE`. The `baseline` branch contains all of these paths;
+`cache_btree_CACHE_LINE_SIZE`. The `main` branch contains all of these paths;
 other branches may contain only a subset.
 
 ## Architecture
