@@ -29,9 +29,9 @@ public:
     bool validate() const;
 
 private:
-    static constexpr std::size_t line_size_ = cache_btree_CACHE_LINE_SIZE;
+    static constexpr std::size_t line_size_ = CACHE_BTREE_CACHE_LINE_SIZE;
     static_assert(line_size_ >= 32 && (line_size_ & (line_size_ - 1)) == 0,
-                  "cache_btree_CACHE_LINE_SIZE must be a power of two of at least 32");
+                  "CACHE_BTREE_CACHE_LINE_SIZE must be a power of two of at least 32");
     static_assert(sizeof(std::int32_t) == 4 && sizeof(std::uint32_t) == 4,
                   "CacheTree requires 32-bit keys, slots and metadata");
     static constexpr std::size_t capacity_ = (line_size_ - 8) / 8;

@@ -1,5 +1,5 @@
-#ifndef cache_btree_SIMD_SEARCH_HPP
-#define cache_btree_SIMD_SEARCH_HPP
+#ifndef CACHE_BTREE_SIMD_SEARCH_HPP
+#define CACHE_BTREE_SIMD_SEARCH_HPP
 
 #include <cstddef>
 #include <cstdint>
@@ -50,4 +50,4 @@ std::size_t upper_bound_resolved(const std::int32_t* keys, std::size_t cnt,
 
 }  // namespace cache_btree
 
-#endif  // cache_btree_SIMD_SEARCH_HPP
+#endif  // CACHE_BTREE_SIMD_SEARCH_HPP

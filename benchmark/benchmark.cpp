@@ -193,7 +193,7 @@ bool entry_less(const std::pair<int32_t, int32_t>& a, const std::pair<int32_t, i
 bool key_less(const std::pair<int32_t, int32_t>& entry, int32_t key) {
     return entry.first < key;
 }
-void verify_cache_btree(const cache_btree::CacheTree& tree, const Workload& w, const std::map<int32_t, int32_t>& reference) {
+void verify_tree(const cache_btree::CacheTree& tree, const Workload& w, const std::map<int32_t, int32_t>& reference) {
     if (tree.size() != reference.size() || !tree.validate()) throw std::runtime_error("tree size or structure mismatch");
     for (const auto& kv : reference)
         if (tree.find(kv.first) != kv.second) throw std::runtime_error("stored value mismatch");
@@ -271,17 +271,17 @@ template<class F> double timed(F f) {
     auto start = Clock::now(); f();
     return std::chrono::duration<double, std::milli>(Clock::now() - start).count();
 }
-Sample run_cache_btree(cache_btree::Backend backend, const Workload& w) {
+Sample run_tree(cache_btree::Backend backend, const Workload& w) {
     cache_btree::CacheTree tree(backend);
     if (tree.backend() != backend) throw std::runtime_error("requested backend was not selected");
     Sample s;
     s.has_range = true;
     s.insert = timed([&] { for (int32_t k : w.inserts) tree.insert(k, k + 1); });
-    verify_cache_btree(tree, w, w.initial);
+    verify_tree(tree, w, w.initial);
     s.lookup = timed([&] { for (int32_t k : w.lookups) { auto v = tree.find(k); if (v) s.checksum += static_cast<std::uint32_t>(*v); } });
     s.range = timed([&] { for (const auto& r : w.ranges) for (int32_t v : tree.range_search(r.first, r.second)) s.checksum += static_cast<std::uint32_t>(v); });
     s.update = timed([&] { for (int32_t k : w.updates) tree.insert(k, -k - 1); });
-    verify_cache_btree(tree, w, w.updated);
+    verify_tree(tree, w, w.updated);
     return s;
 }
 Sample run_std_map(const Workload& w) {
@@ -360,7 +360,7 @@ Sample run(Target target, const Workload& w, bool reserve_unordered) {
     switch (target) {
         case Target::Scalar:
         case Target::SSE2:
-        case Target::AVX2: return run_cache_btree(target_backend(target), w);
+        case Target::AVX2: return run_tree(target_backend(target), w);
         case Target::StdMap: return run_std_map(w);
         case Target::SortedVector: return run_sorted_vector(w);
         case Target::StdUnorderedMap: return run_std_unordered(w, reserve_unordered);
@@ -414,7 +414,7 @@ int main(int argc, char** argv) {
         std::ostringstream out;
         out << std::setprecision(12);
         out << "record,cpu,compiler,build_flags,line_bytes,available_sse2,available_avx2,distribution,zipf_alpha,seed,insert_ops,distinct_keys,lookup_ops,range_ops,update_ops,backend,range_measured,run,insert_ms,lookup_ms,range_ms,update_ms,checksum\n";
-        const auto prefix = csv(cpu()) + "," + csv(compiler()) + "," + csv(o.flags) + "," + std::to_string(cache_btree_CACHE_LINE_SIZE) + "," + std::to_string(cache_btree::backend_available(cache_btree::Backend::SSE2)) + "," + std::to_string(cache_btree::backend_available(cache_btree::Backend::AVX2)) + "," + o.distribution + "," + (o.distribution == "zipf" ? "1.5" : "") + "," + std::to_string(o.seed) + "," + std::to_string(o.keys) + "," + std::to_string(w.initial.size()) + "," + std::to_string(o.lookups) + "," + std::to_string(o.ranges) + "," + std::to_string(o.updates) + ",";
+        const auto prefix = csv(cpu()) + "," + csv(compiler()) + "," + csv(o.flags) + "," + std::to_string(CACHE_BTREE_CACHE_LINE_SIZE) + "," + std::to_string(cache_btree::backend_available(cache_btree::Backend::SSE2)) + "," + std::to_string(cache_btree::backend_available(cache_btree::Backend::AVX2)) + "," + o.distribution + "," + (o.distribution == "zipf" ? "1.5" : "") + "," + std::to_string(o.seed) + "," + std::to_string(o.keys) + "," + std::to_string(w.initial.size()) + "," + std::to_string(o.lookups) + "," + std::to_string(o.ranges) + "," + std::to_string(o.updates) + ",";
         std::vector<Target> modes;
         if (o.backend == "all") {
             for (Target target : {Target::Scalar, Target::SSE2, Target::AVX2}) {

@@ -34,9 +34,9 @@ This builds the library and test suite, then runs the tests.
   full-width load, so AVX2 still vectorizes a 64-byte node (7 keys, 8 lanes):
   lanes at or beyond the node's key count are masked out, and the load stays
   inside the node object.
-- **Configurable target** — `cache_btree_CACHE_LINE_SIZE` is fixed when CMake
+- **Configurable target** — `CACHE_BTREE_CACHE_LINE_SIZE` is fixed when CMake
   configures the build. It is detected on native Linux or supplied explicitly
-  for cross-compilation. `cache_btree_SIMD` sets a compile-time SIMD ceiling
+  for cross-compilation. `CACHE_BTREE_SIMD` sets a compile-time SIMD ceiling
   (`SCALAR`, `SSE2`, `AVX2`, or `AUTO`); runtime detection still picks among
   the compiled backends.
 
@@ -71,14 +71,14 @@ include/cache_btree/simd_search.hpp
 src/cache_tree.cpp
 src/simd_search.cpp
 tests/test_cache_tree.cpp
-benchmark_both.cpp
+benchmark/benchmark.cpp
 scripts/plot_benchmark.py
 docs/benchmark-light.svg, docs/benchmark-dark.svg
 ```
 
 `include/cache_btree/config.hpp` is generated into the build tree at
 `generated/cache_btree/config.hpp` during CMake configuration and defines
-`cache_btree_CACHE_LINE_SIZE`. The `main` branch contains all of these paths;
+`CACHE_BTREE_CACHE_LINE_SIZE`. The `main` branch contains all of these paths;
 other branches may contain only a subset.
 
 ## Architecture
@@ -162,7 +162,7 @@ cmake --build build -j
 
 Targets:
 
-- `cache_btree_cache` — the library.
+- `cache_btree` — the library.
 - `cache_btree_tests` — the CTest suite.
 - `cache_btree_bench` — the benchmark.
 
@@ -185,8 +185,8 @@ ctest --output-on-failure
 ```
 
 Verified on this machine (Intel i5-10210U, 64-byte L1 line, GCC 16.2.1): tests
-passed at `cache_btree_CACHE_LINE_SIZE` 32, 64, and 128 with `cache_btree_SIMD` set to `AUTO`,
-`SCALAR`, `SSE2`, and `AVX2`, and with `-Dcache_btree_ENABLE_SANITIZERS=ON`. Sanitizer
+passed at `CACHE_BTREE_CACHE_LINE_SIZE` 32, 64, and 128 with `CACHE_BTREE_SIMD` set to `AUTO`,
+`SCALAR`, `SSE2`, and `AVX2`, and with `-DCACHE_BTREE_ENABLE_SANITIZERS=ON`. Sanitizer
 failures abort (UBSan is built with `-fno-sanitize-recover=all`), so they fail
 CTest. These results are specific to this machine and toolchain, not a
 permanent guarantee.
@@ -289,7 +289,7 @@ per node). In local measurements, 128-byte nodes (15 keys) were faster for
 lookups and ranges because the tree was shallower; 32-byte nodes (3 keys) were
 substantially worse. At 32 bytes the AVX2 kernel also falls back to scalar
 because a full 8-lane load does not fit in the node's readable key storage.
-Configure with `-Dcache_btree_CACHE_LINE_SIZE=128` to measure a variant. These are
+Configure with `-DCACHE_BTREE_CACHE_LINE_SIZE=128` to measure a variant. These are
 observations on one machine, not permanent recommendations.
 
 The CSV written to `--output` records machine and build metadata (CPU,
@@ -310,15 +310,15 @@ same phases (all except `std_unordered_map`).
 
 | Option | Meaning |
 | --- | --- |
-| `cache_btree_CACHE_LINE_SIZE` | Empty (default) detects the native Linux L1 data/unified line size. An explicit byte count is required when cross-compiling. Must be a power of two between 32 and 268435456 and supported by the compiler's alignment. |
-| `cache_btree_ENABLE_SANITIZERS` | Builds with AddressSanitizer and UndefinedBehaviorSanitizer (GCC/Clang only). UBSan is non-recoverable, so findings fail the test run. |
-| `cache_btree_SIMD` | Compile-time SIMD ceiling: `AUTO`/`AVX2` keep SSE2 and AVX2, `SSE2` disables AVX2, `SCALAR` disables both. Runtime detection still chooses among the compiled backends. Default `AUTO`. |
-| `cache_btree_BUILD_BENCHMARK` | Builds `cache_btree_bench` when its sources are present (default `ON`). |
+| `CACHE_BTREE_CACHE_LINE_SIZE` | Empty (default) detects the native Linux L1 data/unified line size. An explicit byte count is required when cross-compiling. Must be a power of two between 32 and 268435456 and supported by the compiler's alignment. |
+| `CACHE_BTREE_ENABLE_SANITIZERS` | Builds with AddressSanitizer and UndefinedBehaviorSanitizer (GCC/Clang only). UBSan is non-recoverable, so findings fail the test run. |
+| `CACHE_BTREE_SIMD` | Compile-time SIMD ceiling: `AUTO`/`AVX2` keep SSE2 and AVX2, `SSE2` disables AVX2, `SCALAR` disables both. Runtime detection still chooses among the compiled backends. Default `AUTO`. |
+| `CACHE_BTREE_BUILD_BENCHMARK` | Builds `cache_btree_bench` when its sources are present (default `ON`). |
 
 The cache-line size is a compile-time choice: it determines node layout and is
 baked into the generated header and binary. A binary must be reconfigured and
 rebuilt for a different target line size. SIMD has both a compile-time ceiling
-(`cache_btree_SIMD`) and runtime selection, with scalar fallback when a vector backend
+(`CACHE_BTREE_SIMD`) and runtime selection, with scalar fallback when a vector backend
 is unavailable on the CPU or was compiled out.
 
 ## Limitations
@@ -334,5 +334,5 @@ is unavailable on the CPU or was compiled out.
   sorted vector can be faster for static range queries; this structure targets
   dynamic ordered range queries and ordered iteration.
 - The cache-line size is compile-time; rebuild for each target. SIMD
-  availability depends on the compiler, architecture, `cache_btree_SIMD` ceiling, CPU,
+  availability depends on the compiler, architecture, `CACHE_BTREE_SIMD` ceiling, CPU,
   and OS-enabled register state.

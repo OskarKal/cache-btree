@@ -4,23 +4,23 @@
 #include <stdexcept>
 #include <string>
 
-#if defined(cache_btree_SIMD_SCALAR_ONLY)
-#define cache_btree_SIMD_USE_SSE2 0
-#define cache_btree_SIMD_USE_AVX2 0
+#if defined(CACHE_BTREE_SIMD_SCALAR_ONLY)
+#define CACHE_BTREE_SIMD_USE_SSE2 0
+#define CACHE_BTREE_SIMD_USE_AVX2 0
 #elif defined(__GNUC__) && (defined(__i386__) || defined(__x86_64__))
 // GCC and Clang both provide GNU-style function targeting. Clang defines
 // __GNUC__ too. AVX needs OS-enabled XMM/YMM state, SSE2 needs XMM state.
-#define cache_btree_SIMD_USE_SSE2 1
-#if defined(cache_btree_SIMD_DISABLE_AVX2)
-#define cache_btree_SIMD_USE_AVX2 0
+#define CACHE_BTREE_SIMD_USE_SSE2 1
+#if defined(CACHE_BTREE_SIMD_DISABLE_AVX2)
+#define CACHE_BTREE_SIMD_USE_AVX2 0
 #else
-#define cache_btree_SIMD_USE_AVX2 1
+#define CACHE_BTREE_SIMD_USE_AVX2 1
 #endif
-#define cache_btree_SIMD_TARGET(isa) __attribute__((target(isa)))
+#define CACHE_BTREE_SIMD_TARGET(isa) __attribute__((target(isa)))
 #include <immintrin.h>
 #else
-#define cache_btree_SIMD_USE_SSE2 0
-#define cache_btree_SIMD_USE_AVX2 0
+#define CACHE_BTREE_SIMD_USE_SSE2 0
+#define CACHE_BTREE_SIMD_USE_AVX2 0
 #endif
 
 namespace cache_btree {
@@ -60,7 +60,7 @@ std::size_t effective_room(std::size_t cnt, std::size_t room) {
     return room < cnt ? cnt : room;
 }
 
-#if cache_btree_SIMD_USE_SSE2
+#if CACHE_BTREE_SIMD_USE_SSE2
 
 constexpr std::size_t kSse2Width = 4;
 constexpr unsigned kSse2Full = (1u << kSse2Width) - 1u;
@@ -82,7 +82,7 @@ bool cpu_supports_sse2() {
 #endif
 }
 
-cache_btree_SIMD_TARGET("sse2")
+CACHE_BTREE_SIMD_TARGET("sse2")
 std::size_t sse2_lower_bound(const std::int32_t* keys, std::size_t cnt,
                              std::int32_t key, std::size_t room) {
     const __m128i needle = _mm_set1_epi32(key);
@@ -109,7 +109,7 @@ std::size_t sse2_lower_bound(const std::int32_t* keys, std::size_t cnt,
     return i;
 }
 
-cache_btree_SIMD_TARGET("sse2")
+CACHE_BTREE_SIMD_TARGET("sse2")
 std::size_t sse2_upper_bound(const std::int32_t* keys, std::size_t cnt,
                              std::int32_t key, std::size_t room) {
     const __m128i needle = _mm_set1_epi32(key);
@@ -136,9 +136,9 @@ std::size_t sse2_upper_bound(const std::int32_t* keys, std::size_t cnt,
     return i;
 }
 
-#endif  // cache_btree_SIMD_USE_SSE2
+#endif  // CACHE_BTREE_SIMD_USE_SSE2
 
-#if cache_btree_SIMD_USE_AVX2
+#if CACHE_BTREE_SIMD_USE_AVX2
 
 constexpr std::size_t kAvx2Width = 8;
 constexpr unsigned kAvx2Full = (1u << kAvx2Width) - 1u;
@@ -154,7 +154,7 @@ bool cpu_os_support_avx2() {
     return __builtin_cpu_supports("avx2");
 }
 
-cache_btree_SIMD_TARGET("avx2")
+CACHE_BTREE_SIMD_TARGET("avx2")
 std::size_t avx2_lower_bound(const std::int32_t* keys, std::size_t cnt,
                              std::int32_t key, std::size_t room) {
     const __m256i needle = _mm256_set1_epi32(key);
@@ -181,7 +181,7 @@ std::size_t avx2_lower_bound(const std::int32_t* keys, std::size_t cnt,
     return i;
 }
 
-cache_btree_SIMD_TARGET("avx2")
+CACHE_BTREE_SIMD_TARGET("avx2")
 std::size_t avx2_upper_bound(const std::int32_t* keys, std::size_t cnt,
                              std::int32_t key, std::size_t room) {
     const __m256i needle = _mm256_set1_epi32(key);
@@ -208,7 +208,7 @@ std::size_t avx2_upper_bound(const std::int32_t* keys, std::size_t cnt,
     return i;
 }
 
-#endif  // cache_btree_SIMD_USE_AVX2
+#endif  // CACHE_BTREE_SIMD_USE_AVX2
 
 bool supported(Backend backend) {
     switch (backend) {
@@ -216,7 +216,7 @@ bool supported(Backend backend) {
         case Backend::Scalar:
             return true;
         case Backend::SSE2:
-#if cache_btree_SIMD_USE_SSE2
+#if CACHE_BTREE_SIMD_USE_SSE2
             {
                 static const bool available = cpu_supports_sse2();
                 return available;
@@ -225,7 +225,7 @@ bool supported(Backend backend) {
             return false;
 #endif
         case Backend::AVX2:
-#if cache_btree_SIMD_USE_AVX2
+#if CACHE_BTREE_SIMD_USE_AVX2
             {
                 static const bool available = cpu_os_support_avx2();
                 return available;
@@ -247,11 +247,11 @@ std::size_t dispatch_lower(const std::int32_t* keys, std::size_t cnt,
     switch (backend) {
         case Backend::Scalar:
             return scalar_lower_bound(keys, cnt, key);
-#if cache_btree_SIMD_USE_SSE2
+#if CACHE_BTREE_SIMD_USE_SSE2
         case Backend::SSE2:
             return sse2_lower_bound(keys, cnt, key, room);
 #endif
-#if cache_btree_SIMD_USE_AVX2
+#if CACHE_BTREE_SIMD_USE_AVX2
         case Backend::AVX2:
             return avx2_lower_bound(keys, cnt, key, room);
 #endif
@@ -265,11 +265,11 @@ std::size_t dispatch_upper(const std::int32_t* keys, std::size_t cnt,
     switch (backend) {
         case Backend::Scalar:
             return scalar_upper_bound(keys, cnt, key);
-#if cache_btree_SIMD_USE_SSE2
+#if CACHE_BTREE_SIMD_USE_SSE2
         case Backend::SSE2:
             return sse2_upper_bound(keys, cnt, key, room);
 #endif
-#if cache_btree_SIMD_USE_AVX2
+#if CACHE_BTREE_SIMD_USE_AVX2
         case Backend::AVX2:
             return avx2_upper_bound(keys, cnt, key, room);
 #endif
@@ -284,12 +284,12 @@ bool backend_available(Backend backend) { return supported(backend); }
 
 Backend resolve_backend(Backend backend) {
     if (backend == Backend::Auto) {
-#if cache_btree_SIMD_USE_AVX2
+#if CACHE_BTREE_SIMD_USE_AVX2
         if (backend_available(Backend::AVX2)) {
             return Backend::AVX2;
         }
 #endif
-#if cache_btree_SIMD_USE_SSE2
+#if CACHE_BTREE_SIMD_USE_SSE2
         if (backend_available(Backend::SSE2)) {
             return Backend::SSE2;
         }

@@ -24,8 +24,8 @@
 // capacities, separators, child relationships, and the ordered leaf chain.
 // Actual node-address alignment needs an implementation-side check; the public
 // API does not expose node storage, so alignof(CacheTree) would not test it.
-#ifndef cache_btree_CACHE_LINE_SIZE
-#error "The library configuration must provide cache_btree_CACHE_LINE_SIZE"
+#ifndef CACHE_BTREE_CACHE_LINE_SIZE
+#error "The library configuration must provide CACHE_BTREE_CACHE_LINE_SIZE"
 #endif
 
 // Test-only access to private node storage. The library declares this struct a
@@ -63,8 +63,8 @@ using cache_btree::CacheTree;
 
 constexpr Key kMin = std::numeric_limits<Key>::min();
 constexpr Key kMax = std::numeric_limits<Key>::max();
-constexpr std::size_t kCapacity = (cache_btree_CACHE_LINE_SIZE - 8U) / 8U;
-static_assert(cache_btree_CACHE_LINE_SIZE >= 32, "Tests require at least a 32-byte layout");
+constexpr std::size_t kCapacity = (CACHE_BTREE_CACHE_LINE_SIZE - 8U) / 8U;
+static_assert(CACHE_BTREE_CACHE_LINE_SIZE >= 32, "Tests require at least a 32-byte layout");
 static_assert(kCapacity <= static_cast<std::size_t>(kMax) / 32,
               "Test key generation must fit int32_t");
 
@@ -534,7 +534,7 @@ int main() {
         // unitbuf ensures the failing seed/operation's workload is visible even
         // if a sanitizer terminates execution before C++ exception handling.
         std::cout << std::unitbuf;
-        std::cout << "cache_btree_CACHE_LINE_SIZE=" << cache_btree_CACHE_LINE_SIZE
+        std::cout << "CACHE_BTREE_CACHE_LINE_SIZE=" << CACHE_BTREE_CACHE_LINE_SIZE
                   << " derived_capacity=" << kCapacity << '\n';
         context = "backend selection";
         const auto modes = available_modes();
