@@ -68,6 +68,10 @@ private:
                   "SIMD readable_keys_ assumes keys begins after the 4-byte metadata");
     static_assert(offsetof(Node, keys) + readable_keys_ * sizeof(std::int32_t) <= sizeof(Node),
                   "SIMD loads must stay inside the node");
+    // Const-capacity kernels fall back to the masked loop when a node is smaller
+    // than one vector, so no extra vector-width assumption is made here: the
+    // loop guards on room and the masked branch is only taken when a full load
+    // fits inside readable_keys_.
 
     // Test-only access to node storage for validate() fault injection.
     friend struct CacheTreeTestAccess;

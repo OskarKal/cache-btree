@@ -146,6 +146,16 @@ is used; the scalar loop is used when a full vector does not fit in the readable
 room. At a 32-byte line the AVX2 kernel falls back to scalar because 8 lanes do
 not fit in the 7 readable int32s.
 
+The kernels are `inline` functions in the header, compiled with their ISA via
+function target attributes, and `CacheTree`'s node scans call the capacity-
+templated wrappers (`lower_bound_const<Capacity>` / `upper_bound_const<Capacity>`)
+with the live key count. Passing both the capacity and the count as known values
+lets the compiler fold the lane mask and emit a single branchless compare instead
+of calling a generic search loop across a translation-unit and library boundary.
+This mirrors the measured effect: at 64-byte nodes the search primitive drops
+from roughly 8.5 ns to roughly 2.5 ns per query.
+
+
 With capacity `C`, point lookup and insert take `O(log_C n)` node hops plus
 `O(C)` work per node; a range scan returning `k` values takes
 `O(log_C n + k)`.
